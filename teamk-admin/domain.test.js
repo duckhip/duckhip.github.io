@@ -196,3 +196,24 @@ test('upsertAttendee with empty id does not match attendees with undefined id', 
   assert.equal(result[2].name, '이영희');
   assert.equal(result[3].name, '신규사용자');
 });
+
+test('deleteAttendees removes multiple attendees by string or numeric id', () => {
+  const existing = [
+    { id: 101, name: '홍길동', paid: true, minor: false, note: '' },
+    { id: '102', name: '김철수', paid: true, minor: false, note: '' },
+    { id: 103, name: '이영희', paid: false, minor: false, note: '' }
+  ];
+  const result = domain.deleteAttendees(existing, ['101', 103]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, '김철수');
+});
+
+test('deleteAttendees ignores empty, null, or undefined ids', () => {
+  const existing = [
+    { id: '', name: '임시출석자', paid: true, minor: false, note: '' },
+    { id: undefined, name: '미지정', paid: true, minor: false, note: '' },
+    { id: '103', name: '이영희', paid: true, minor: false, note: '' }
+  ];
+  const result = domain.deleteAttendees(existing, ['', null, undefined]);
+  assert.equal(result.length, 3);
+});

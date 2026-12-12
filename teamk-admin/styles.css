@@ -137,6 +137,15 @@ button {
   cursor: pointer;
 }
 
+button[hidden] {
+  display: none;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .primary {
   background: var(--teal);
   color: #fff;
@@ -204,6 +213,13 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .badge {
@@ -275,6 +291,30 @@ button {
   color: var(--muted);
   font-size: .75rem;
   text-align: center;
+}
+
+.attendee.is-selected {
+  border-color: var(--danger);
+  background: #fff5f5;
+}
+
+.attendee-select-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #cbdadd;
+  border-radius: 6px;
+  background: #fff;
+  color: #fff;
+  font-size: .82rem;
+  font-weight: 800;
+}
+
+.attendee.is-selected .attendee-select-box {
+  border-color: var(--danger);
+  background: var(--danger);
 }
 
 .icon-button {

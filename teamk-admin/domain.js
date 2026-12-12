@@ -61,6 +61,16 @@
     return (attendees || []).filter(function(item) { return !sameId(item.id, id); });
   }
 
+  function deleteAttendees(attendees, ids) {
+    var idList = (Array.isArray(ids) ? ids : []).filter(function(id) {
+      return id != null && String(id) !== '';
+    });
+    if (!idList.length) return (attendees || []).slice();
+    return (attendees || []).filter(function(item) {
+      return !idList.some(function(id) { return sameId(item.id, id); });
+    });
+  }
+
   function createProgressTracker(onChange) {
     var depth = 0;
     return {
@@ -141,6 +151,7 @@
     upsertAttendee: upsertAttendee,
     addAttendeeGroup: addAttendeeGroup,
     deleteAttendee: deleteAttendee,
+    deleteAttendees: deleteAttendees,
     createProgressTracker: createProgressTracker,
     createAttendee: createAttendee,
     calculateSummary: calculateSummary,

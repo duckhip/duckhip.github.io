@@ -35,7 +35,7 @@
     } catch (e) {}
   }
 
-  var state = { spreadsheetId: '', token: '', games: [], game: null, dirty: false, eventNames: [], eventsSupported: false, loadedDate: '', hadSavedEvents: false, gameCache: loadCachedGamesFromStorage() };
+  var state = { spreadsheetId: '', token: '', games: [], game: null, dirty: false, eventNames: [], eventsSupported: false, loadedDate: '', hadSavedEvents: false, attendeeDeleteMode: false, selectedAttendeeIds: [], gameCache: loadCachedGamesFromStorage() };
   var calendarMonth = new Date();
   var api = window.TeamKAdminApi;
   var domain = window.TeamKDomain;
@@ -348,6 +348,8 @@
   }
   function renderGame() {
     var game = state.game;
+    state.attendeeDeleteMode = false;
+    state.selectedAttendeeIds = [];
     el('gameDate').value = game.gameInfo.date || '';
     renderField(game.gameInfo.field || '');
     el('gameFee').value = game.gameInfo.fee || '';
@@ -399,10 +401,64 @@
     el('gameFeeTotal').textContent = formatWon(summary.gameFeeTotal);
     el('fieldPaymentTotal').textContent = formatWon(summary.fieldPaymentTotal);
   }
+  function isAttendeeSelected(id) {
+    return state.selectedAttendeeIds.some(function(selectedId) { return domain.sameId(selectedId, id); });
+  }
+  function toggleAttendeeSelection(id) {
+    if (id == null || String(id) === '') return;
+    if (isAttendeeSelected(id)) {
+      state.selectedAttendeeIds = state.selectedAttendeeIds.filter(function(selectedId) {
+        return !domain.sameId(selectedId, id);
+      });
+    } else {
+      state.selectedAttendeeIds = state.selectedAttendeeIds.concat(String(id));
+    }
+    renderAttendees();
+  }
+  function renderAttendeeHeaderActions() {
+    var count = (state.game && state.game.attendees) ? state.game.attendees.length : 0;
+    var inDeleteMode = Boolean(state.attendeeDeleteMode);
+    var selectedCount = state.selectedAttendeeIds.length;
+    el('addAttendeeButton').hidden = inDeleteMode;
+    el('deleteModeButton').hidden = inDeleteMode;
+    el('deleteModeButton').disabled = count === 0;
+    el('cancelDeleteModeButton').hidden = !inDeleteMode;
+    el('confirmDeleteAttendeesButton').hidden = !inDeleteMode;
+    el('confirmDeleteAttendeesButton').disabled = selectedCount === 0;
+    el('confirmDeleteAttendeesButton').textContent = selectedCount > 0 ? '삭제 (' + selectedCount + ')' : '선택 삭제';
+  }
+  function enterAttendeeDeleteMode() {
+    if (!state.game || !state.game.attendees.length) return;
+    state.attendeeDeleteMode = true;
+    state.selectedAttendeeIds = [];
+    renderAttendees();
+  }
+  function exitAttendeeDeleteMode() {
+    state.attendeeDeleteMode = false;
+    state.selectedAttendeeIds = [];
+    renderAttendees();
+  }
+  function deleteSelectedAttendees() {
+    var ids = state.selectedAttendeeIds.slice();
+    if (!ids.length) return;
+    var message = ids.length === 1
+      ? '선택한 출석자 1명을 삭제하시겠습니까?'
+      : '선택한 출석자 ' + ids.length + '명을 삭제하시겠습니까?';
+    if (!confirm(message)) return;
+    state.game.attendees = domain.deleteAttendees(state.game.attendees, ids);
+    state.attendeeDeleteMode = false;
+    state.selectedAttendeeIds = [];
+    renderAttendees();
+    renderEvents();
+    renderSummary();
+    markDirty();
+    showMessage('출석자 ' + ids.length + '명을 삭제했습니다.');
+  }
   function renderAttendees() {
     var query = domain.normalizeName(el('attendeeSearch').value);
     var list = el('attendeeList');
     var fragment = document.createDocumentFragment();
+    var inDeleteMode = Boolean(state.attendeeDeleteMode);
     state.game.attendees.filter(function(item) {
       return !query || domain.normalizeName(item.name).indexOf(query) >= 0;
     }).forEach(function(item, index) {
@@ -417,19 +473,33 @@
       var name = document.createElement('strong');
       var meta = document.createElement('span');
       meta.className = 'attendee-meta';
-      var action = document.createElement('b');
       name.textContent = item.name;
       meta.textContent = (item.paid ? '입금완료' : '미입금') + (item.minor ? ' · 소인' : '') + (item.note ? ' · ' + item.note : '');
       if (!item.paid) meta.style.color = 'var(--danger)';
-      action.textContent = '편집';
 
       nameContainer.append(idxLabel, name);
-      row.append(nameContainer, meta, action);
-      row.addEventListener('click', function() { openAttendee(item); });
+      if (inDeleteMode) {
+        var selected = isAttendeeSelected(item.id);
+        row.classList.add('is-delete-mode');
+        if (selected) row.classList.add('is-selected');
+        row.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        var selectBox = document.createElement('span');
+        selectBox.className = 'attendee-select-box';
+        selectBox.setAttribute('aria-hidden', 'true');
+        selectBox.textContent = selected ? '✓' : '';
+        row.append(nameContainer, meta, selectBox);
+        row.addEventListener('click', function() { toggleAttendeeSelection(item.id); });
+      } else {
+        var action = document.createElement('b');
+        action.textContent = '편집';
+        row.append(nameContainer, meta, action);
+        row.addEventListener('click', function() { openAttendee(item); });
+      }
       fragment.appendChild(row);
     });
     list.replaceChildren(fragment);
     el('attendeeCount').textContent = state.game.attendees.length + '명';
+    renderAttendeeHeaderActions();
   }
   function renderEventNameOptions() {
     var names = Object.create(null);
@@ -753,6 +823,9 @@
     attendeeSearchTimer = setTimeout(renderAttendees, 120);
   });
   el('addAttendeeButton').addEventListener('click', function() { openAttendee(); });
+  el('deleteModeButton').addEventListener('click', enterAttendeeDeleteMode);
+  el('cancelDeleteModeButton').addEventListener('click', exitAttendeeDeleteMode);
+  el('confirmDeleteAttendeesButton').addEventListener('click', deleteSelectedAttendees);
   el('addEventWinnerButton').addEventListener('click', addEventWinner);
   el('attendeeMinor').addEventListener('change', updateMinorCountField);
   el('attendeeForm').addEventListener('submit', function(event) { event.preventDefault(); saveAttendee(); });
